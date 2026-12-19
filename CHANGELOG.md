@@ -4,8 +4,7 @@ All notable changes to `inverge-nexus` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 [semantic versioning](https://semver.org/).
 
-## [Unreleased]
-
+## [1.13.0] — 2026-12-19
 ### Added — Live Chat
 - `client.live_chat` (sync and asyncio): `user_hash` / `identity` for signed-in
   users, `widget_script` (the website widget's embed code, every value

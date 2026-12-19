@@ -25,6 +25,15 @@ rules. Add required reviewers there if you want a human to approve each publish.
 
 ## Cutting a release
 
+**Use the tool:** `python tools/release.py patch|minor|major` (or an exact
+version) bumps `pyproject.toml` and `nexus/_version.py` together and turns
+CHANGELOG.md's `## [Unreleased]` section into `## [<version>] — <date>`. Write
+the release notes under `## [Unreleased]` as you go. A pull request into `main`
+that changes the package without a bump fails the **Release check**, and so
+does the release run after such a merge — it can no longer finish green
+without publishing.
+
+
 1. On `dev`, set `version` in `pyproject.toml` (PEP 440: `1.6.0`, or a
    pre-release such as `1.6.0rc1` — a pre-release is marked as such on the GitHub
    Release, and pip ignores it unless asked).
