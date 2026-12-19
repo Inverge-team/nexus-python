@@ -39,6 +39,7 @@ from .resources import (
     Logs,
     Messaging,
     PushAuth,
+    LiveChat,
     Push,
     Realtime,
     RemoteConfig,
@@ -132,6 +133,7 @@ class NexusClient:
         self.shield = Shield(self)
         self.messaging = Messaging(self)
         self.push_auth = PushAuth(self)
+        self.live_chat = LiveChat(self)
 
     # ── identity ─────────────────────────────────────────────────────────────
 
