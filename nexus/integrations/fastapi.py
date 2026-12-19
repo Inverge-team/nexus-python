@@ -38,6 +38,7 @@ __all__ = [
     "nexus_dependency",
     "lifespan_for",
     "request_info_from_scope",
+    "live_chat_webhook",
 ]
 
 
@@ -111,3 +112,48 @@ def default_distinct_id(scope: Any) -> Optional[str]:
         if value:
             return str(value)
     return None
+
+
+def live_chat_webhook(secret: str, *, seen_nonce: Optional[Callable[[str], bool]] = None) -> Callable[..., Any]:
+    """A FastAPI dependency that verifies a Live Chat webhook and returns its event.
+
+    ::
+
+        verified = live_chat_webhook(os.environ["NEXUS_LIVE_CHAT_WEBHOOK_SECRET"])
+
+        @app.post("/webhooks/nexus")
+        async def nexus_events(event: dict = Depends(verified)):
+            ...
+
+    A bad signature, stale timestamp or replayed nonce answers 401. Replays are
+    refused per process unless you pass ``seen_nonce`` (e.g. backed by Redis).
+    """
+    import time
+
+    from ..resources.live_chat import LiveChatWebhookError, verify_webhook
+
+    seen: dict = {}
+
+    def local_seen(nonce: str) -> bool:
+        now = time.time()
+        for n in [n for n, at in seen.items() if now - at > 600]:
+            seen.pop(n, None)
+        if nonce in seen:
+            return True
+        seen[nonce] = now
+        return False
+
+    async def dependency(request: Any) -> dict:
+        from fastapi import HTTPException
+
+        body = await request.body()
+        try:
+            return verify_webhook(body, dict(request.headers), secret, seen_nonce=seen_nonce or local_seen)
+        except (LiveChatWebhookError, ValueError):
+            raise HTTPException(status_code=401, detail={"code": "invalid_signature"})
+
+    # FastAPI injects Request by annotation.
+    from starlette.requests import Request as _Request  # type: ignore
+
+    dependency.__annotations__["request"] = _Request
+    return dependency

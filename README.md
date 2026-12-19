@@ -36,6 +36,7 @@ on the documentation site:
 - **[Telescope](https://docs.inverge.net/products/telescope/python)** — request-journey tracing for requests, Celery tasks and commands,
   with N+1, duplicate and slow queries flagged.
 - **[Messaging](https://docs.inverge.net/sdks/python/reference/messaging)** — send on WhatsApp and Telegram (and SMS), track delivery, and run OTP verifications.
+- **[Live Chat](https://docs.inverge.net/products/live-chat#from-your-server)** — signed-in users and the website widget (Django `{% nexus_live_chat %}`, Flask `nexus_live_chat()`), conversations between your users, system messages, erasure and webhook verification (Django, Flask, FastAPI).
 - **[DocStore](https://docs.inverge.net/sdks/python/reference/docstore)** — the document database: queries, transactions, history, change stream and webhook verification (sync and asyncio).
 
 ## Links

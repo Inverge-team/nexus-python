@@ -1124,3 +1124,66 @@ def push_auth_challenge_cancel(challenge_id: str) -> Request:
 
 def push_auth_verify_receipt(token: str, consume: bool) -> Request:
     return _pa("POST", "/tokens/verify", {"token": token, "consume": consume})
+
+
+# ── Live Chat (server routes: an API key granted livechat.server) ───────────
+
+
+def _lc(method: str, path: str, json: Optional[Dict[str, Any]] = None, *, server_key: Optional[str] = None, retry: bool = False) -> Request:
+    headers = {"x-api-key": server_key} if server_key else {}
+    return Request(method, "/partner/livechat/server" + path, json, headers=headers, retry=retry)
+
+
+def livechat_member(member: Union[str, Mapping[str, Any]]) -> Dict[str, Any]:
+    """A member as the API wants it: a user id, or ``{userId, name, email, phone, avatarUrl}``."""
+    m: Mapping[str, Any] = {"userId": member} if isinstance(member, str) else member
+    user_id = m.get("userId", m.get("user_id"))
+    if not isinstance(user_id, str) or not user_id or len(user_id) > 128:
+        raise ValueError("Every member needs a user id of 1–128 characters.")
+    return compact({
+        "userId": user_id,
+        "name": m.get("name") or None,
+        "email": m.get("email") or None,
+        "phone": m.get("phone") or None,
+        "avatarUrl": m.get("avatarUrl", m.get("avatar_url")) or None,
+    })
+
+
+def livechat_session(member: Mapping[str, Any], server_key: Optional[str] = None) -> Request:
+    # Minting a session twice is harmless.
+    return _lc("POST", "/sessions", livechat_member(member), server_key=server_key, retry=True)
+
+
+def livechat_thread_create(fields: Mapping[str, Any], server_key: Optional[str] = None) -> Request:
+    # Safe to repeat only with an externalRef (the same one returns the same conversation).
+    return _lc("POST", "/threads", compact(fields), server_key=server_key, retry=bool(fields.get("externalRef")))
+
+
+def livechat_thread(thread_id: str, server_key: Optional[str] = None) -> Request:
+    return _lc("GET", "/threads/" + _seg(thread_id), server_key=server_key, retry=True)
+
+
+def livechat_events(thread_id: str, query: Mapping[str, Any], server_key: Optional[str] = None) -> Request:
+    q = "&".join("%s=%d" % (k, int(v)) for k, v in query.items() if v is not None)
+    return _lc("GET", "/threads/%s/events%s" % (_seg(thread_id), "?" + q if q else ""), server_key=server_key, retry=True)
+
+
+def livechat_add_member(thread_id: str, member: Mapping[str, Any], server_key: Optional[str] = None) -> Request:
+    return _lc("POST", "/threads/%s/members" % _seg(thread_id), livechat_member(member), server_key=server_key, retry=True)
+
+
+def livechat_remove_member(thread_id: str, user_id: str, server_key: Optional[str] = None) -> Request:
+    return _lc("DELETE", "/threads/%s/members/%s" % (_seg(thread_id), _seg(user_id)), server_key=server_key, retry=True)
+
+
+def livechat_post(thread_id: str, fields: Mapping[str, Any], server_key: Optional[str] = None) -> Request:
+    # The clientId makes a repeat return the first message instead of a second one.
+    return _lc("POST", "/threads/%s/messages" % _seg(thread_id), compact(fields), server_key=server_key, retry=True)
+
+
+def livechat_logout(user_id: str, server_key: Optional[str] = None) -> Request:
+    return _lc("POST", "/users/%s/logout" % _seg(user_id), {}, server_key=server_key, retry=True)
+
+
+def livechat_erase(user_id: str, server_key: Optional[str] = None) -> Request:
+    return _lc("DELETE", "/users/" + _seg(user_id), server_key=server_key, retry=True)

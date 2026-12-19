@@ -12,6 +12,7 @@ from .live_activities import LiveActivities
 from .logs import Logs
 from .push import Push
 from .push_auth import PushAuth
+from .live_chat import LiveChat
 from .realtime import Realtime
 from .remote_config import RemoteConfig
 from .replay import Replay
@@ -34,6 +35,7 @@ __all__ = [
     "Logs",
     "Push",
     "PushAuth",
+    "LiveChat",
     "Realtime",
     "RemoteConfig",
     "Replay",

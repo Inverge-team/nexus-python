@@ -49,6 +49,7 @@ from .resources import (
     AsyncShield,
     AsyncMessaging,
     AsyncPushAuth,
+    AsyncLiveChat,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -118,6 +119,7 @@ class AsyncNexusClient:
         self.shield = AsyncShield(self)
         self.messaging = AsyncMessaging(self)
         self.push_auth = AsyncPushAuth(self)
+        self.live_chat = AsyncLiveChat(self)
 
     # ── identity ─────────────────────────────────────────────────────────────
 

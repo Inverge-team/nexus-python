@@ -4,6 +4,25 @@ All notable changes to `inverge-nexus` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added — Live Chat
+- `client.live_chat` (sync and asyncio): `user_hash` / `identity` for signed-in
+  users, `widget_script` (the website widget's embed code, every value
+  escaped), and — with an API key granted Live Chat server access — `session`,
+  `create_thread` / `direct`, `thread`, `events`, `add_member` /
+  `remove_member`, `post` (retry-safe client id), `logout`, `erase`.
+  `NEXUS_LIVE_CHAT_IDENTITY_SECRET` / `NEXUS_LIVE_CHAT_SERVER_KEY`, or
+  `client.live_chat.using(identity_secret=…, server_key=…)`.
+- `nexus.resources.live_chat.verify_webhook` (signature, 5-minute window,
+  replay check).
+- Django: `{% load nexus_live_chat %}{% nexus_live_chat %}` (signed in as
+  `request.user`; `NEXUS["LIVE_CHAT_*"]` settings) and the `@live_chat_webhook`
+  view decorator. Flask: `{{ nexus_live_chat() }}` and
+  `@nexus_ext.live_chat_webhook`. FastAPI: the `live_chat_webhook(secret)`
+  dependency.
+- `NEXUS_LIVE_CHAT_ENABLED` switch.
+
 ## [1.12.0] — 2026-11-23
 
 ### Added — Messaging forwards your end user's IP

@@ -27,7 +27,17 @@ Config keys (all optional except the first):
 ``NEXUS_EVENT_NAME``                  Request event name (default ``http_request``)
 ``NEXUS_SAMPLE_RATE``                 Fraction of requests tracked (default ``1.0``)
 ``NEXUS_IGNORE_PATHS``                Path prefixes to skip
+``NEXUS_LIVE_CHAT_WIDGET_KEY``        Live Chat widget for ``{{ nexus_live_chat() }}``
+``NEXUS_LIVE_CHAT_IDENTITY_SECRET``   Signs the current user's id (else anonymous)
+``NEXUS_LIVE_CHAT_USER_ID_PREFIX``    Prepended to the user id (e.g. ``client:``)
+``NEXUS_LIVE_CHAT_WEBHOOK_SECRET``    For ``@nexus_ext.live_chat_webhook``
 ====================================  ==========================================
+
+Live Chat: ``{{ nexus_live_chat() }}`` before ``</body>`` embeds the website
+widget signed in as flask_login's ``current_user`` (pass
+``live_chat_identify=fn(user) -> {"userId", "name", …}`` to change the mapping),
+and ``@nexus_ext.live_chat_webhook`` verifies Live Chat webhooks
+(``flask.g.nexus_webhook`` holds the event).
 
 By default the current user is read from ``flask_login``'s ``current_user`` when
 it is installed; pass ``distinct_id_resolver=fn(flask_request)`` to change that.
@@ -112,6 +122,11 @@ class NexusFlask:
 
         app.extensions = getattr(app, "extensions", {})
         app.extensions["nexus"] = self
+        self._config = config
+        try:
+            app.jinja_env.globals["nexus_live_chat"] = self.live_chat_widget
+        except Exception:  # pragma: no cover - no Jinja environment
+            pass
 
         app.before_request(self._before_request)
         app.after_request(self._after_request)
@@ -191,3 +206,76 @@ class NexusFlask:
             self.tracker.capture(exception, self._info(request))
         except Exception as error:  # pragma: no cover - last-ditch
             logger.warning("nexus: flask error capture failed: %s", error)
+
+    # ── Live Chat ───────────────────────────────────────────────────────────
+
+    live_chat_identify: Optional[Callable[[Any], Optional[Dict[str, Any]]]] = None
+
+    def live_chat_widget(self, widget: Optional[str] = None, locale: Optional[str] = None, identity: bool = True, hidden: bool = False, **attributes: Any) -> Any:
+        """``{{ nexus_live_chat() }}`` — the widget, signed in as the current user ('' without a widget key)."""
+        from markupsafe import Markup
+
+        from ..resources.live_chat import user_hash, widget_script
+
+        config = getattr(self, "_config", {}) or {}
+        key = widget or config.get("NEXUS_LIVE_CHAT_WIDGET_KEY")
+        if not key:
+            return Markup("")
+        who = None
+        secret = config.get("NEXUS_LIVE_CHAT_IDENTITY_SECRET")
+        if identity and secret:
+            user = None
+            try:
+                from flask_login import current_user  # type: ignore
+
+                user = current_user if getattr(current_user, "is_authenticated", False) else None
+            except Exception:
+                user = None
+            if user is not None:
+                fields = self.live_chat_identify(user) if self.live_chat_identify else {
+                    "userId": "%s%s" % (config.get("NEXUS_LIVE_CHAT_USER_ID_PREFIX") or "", user.get_id()),
+                    "name": getattr(user, "name", None),
+                    "email": getattr(user, "email", None),
+                }
+                if fields and fields.get("userId"):
+                    who = {"userId": str(fields["userId"]), "userHash": user_hash(secret, str(fields["userId"]))}
+                    who.update({k: str(v) for k, v in fields.items() if k in ("name", "email", "phone", "avatarUrl") and v})
+        base = config.get("NEXUS_BASE_URL") or "https://services.inverge.net"
+        # widget_script() escapes every value, so the markup is safe.
+        return Markup(widget_script(key, identity=who, locale=locale, attributes=attributes or None, hidden=hidden, base_url=base))
+
+    def live_chat_webhook(self, view: Callable[..., Any]) -> Callable[..., Any]:
+        """Verify a Live Chat webhook before the view runs; 401 otherwise.
+        The event is ``flask.g.nexus_webhook``. Replays are refused per process
+        (pass ``seen_nonce`` to :func:`nexus.resources.live_chat.verify_webhook`
+        yourself for a shared store)."""
+        import functools
+
+        from ..resources.live_chat import LiveChatWebhookError, verify_webhook
+
+        seen: Dict[str, float] = {}
+
+        @functools.wraps(view)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            import time
+
+            from flask import g, jsonify, request
+
+            now = time.time()
+            for n in [n for n, at in seen.items() if now - at > 600]:
+                seen.pop(n, None)
+
+            def replay(nonce: str) -> bool:
+                if nonce in seen:
+                    return True
+                seen[nonce] = now
+                return False
+
+            secret = (getattr(self, "_config", {}) or {}).get("NEXUS_LIVE_CHAT_WEBHOOK_SECRET") or ""
+            try:
+                g.nexus_webhook = verify_webhook(request.get_data(), dict(request.headers), secret, seen_nonce=replay)
+            except (LiveChatWebhookError, ValueError):
+                return jsonify({"error": {"code": "invalid_signature"}}), 401
+            return view(*args, **kwargs)
+
+        return wrapper

@@ -29,6 +29,7 @@ from ..resources.shield import ShieldVerdict, shield_fields
 from ..resources.shield import body_hash as compute_body_hash
 from ..resources.messaging import FileInput, message_fields, new_idempotency_key, read_file, verification_fields
 from ..resources.push_auth import challenge_fields
+from ..resources.live_chat import _LiveChatBase, _member as _lc_member, _post_fields as _lc_post_fields, _thread_fields as _lc_thread_fields
 from ..resources.voice import ENDPOINTS, PRESENCE, ROLES
 from ..exceptions import is_delivery_failure
 
@@ -1263,3 +1264,41 @@ class AsyncPushAuth(_AsyncDirect):
 
     async def verify_receipt(self, token: str, *, consume: bool = True) -> Optional[Dict[str, Any]]:
         return await self._send(p.push_auth_verify_receipt(token, consume))
+
+
+class AsyncLiveChat(_LiveChatBase, _AsyncDirect):
+    """``client.live_chat`` — see :class:`nexus.resources.LiveChat`. The identity
+    helpers (``user_hash``, ``identity``, ``widget_script``) are plain methods."""
+
+    def using(self, *, identity_secret: Optional[str] = None, server_key: Optional[str] = None) -> "AsyncLiveChat":
+        return AsyncLiveChat(self._client, identity_secret or self._secret, server_key or self._key)
+
+    async def session(self, user_id: str, *, name: Optional[str] = None, email: Optional[str] = None, phone: Optional[str] = None, avatar_url: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        return await self._send(p.livechat_session(_lc_member(user_id, name, email, phone, avatar_url), self._server_key))
+
+    async def create_thread(self, kind: str, members: Sequence[Any], *, external_ref: Optional[str] = None, subject: Optional[str] = None, metadata: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+        return await self._send(p.livechat_thread_create(_lc_thread_fields(kind, members, external_ref, subject, metadata), self._server_key))
+
+    async def direct(self, a: Any, b: Any, *, external_ref: Optional[str] = None, subject: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        return await self.create_thread("direct", [a, b], external_ref=external_ref, subject=subject)
+
+    async def thread(self, thread_id: str) -> Optional[Dict[str, Any]]:
+        return await self._send(p.livechat_thread(thread_id, self._server_key))
+
+    async def events(self, thread_id: str, *, after: Optional[int] = None, before: Optional[int] = None, limit: Optional[int] = None) -> Optional[Dict[str, Any]]:
+        return await self._send(p.livechat_events(thread_id, {"after": after, "before": before, "limit": limit}, self._server_key))
+
+    async def add_member(self, thread_id: str, member: Any) -> Optional[Dict[str, Any]]:
+        return await self._send(p.livechat_add_member(thread_id, member if isinstance(member, dict) else {"userId": member}, self._server_key))
+
+    async def remove_member(self, thread_id: str, user_id: str) -> bool:
+        return bool((await self._send(p.livechat_remove_member(thread_id, user_id, self._server_key)) or {}).get("ok"))
+
+    async def post(self, thread_id: str, text: str, *, client_id: Optional[str] = None, as_user_id: Optional[str] = None, data: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+        return await self._send(p.livechat_post(thread_id, _lc_post_fields(text, client_id, as_user_id, data), self._server_key))
+
+    async def logout(self, user_id: str) -> bool:
+        return bool((await self._send(p.livechat_logout(user_id, self._server_key)) or {}).get("ok"))
+
+    async def erase(self, user_id: str) -> bool:
+        return bool((await self._send(p.livechat_erase(user_id, self._server_key)) or {}).get("ok"))

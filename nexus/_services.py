@@ -41,6 +41,7 @@ SERVICE_ENV: Dict[str, str] = {
     "docstore": "NEXUS_DOCSTORE_ENABLED",
     "messaging": "NEXUS_MESSAGING_ENABLED",
     "push_auth": "NEXUS_PUSH_AUTH_ENABLED",
+    "live_chat": "NEXUS_LIVE_CHAT_ENABLED",
 }
 
 #: The master switch.
@@ -67,6 +68,7 @@ _PATHS: Dict[str, str] = {
     "docstore": "docstore",
     "messaging": "messaging",
     "push-auth": "push_auth",
+    "livechat": "live_chat",
 }
 
 

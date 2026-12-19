@@ -28,6 +28,14 @@ _DEFAULTS: Dict[str, Any] = {
     "LOG_LEVEL": "INFO",
     "LOGGER_NAME": "",
     "AUTO_INIT": True,
+    # Live Chat ({% nexus_live_chat %} and @live_chat_webhook)
+    "LIVE_CHAT_WIDGET_KEY": None,
+    "LIVE_CHAT_IDENTITY_SECRET": None,
+    "LIVE_CHAT_SERVER_KEY": None,
+    "LIVE_CHAT_WEBHOOK_SECRET": None,
+    "LIVE_CHAT_USER_ID_PREFIX": "",
+    #: dotted path to fn(user) -> {"userId", "name", …} | None (None keeps the user anonymous)
+    "LIVE_CHAT_IDENTIFY": None,
 }
 
 
